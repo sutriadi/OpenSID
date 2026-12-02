@@ -48,6 +48,10 @@ services:
       # Password admin awal (hanya dipakai saat pertama kali, selama password admin masih "sid304").
       # Kosongkan untuk dibuatkan acak dan dicetak sekali di log. 8-20 karakter, ada angka/besar/kecil/simbol.
       OPENSID_ADMIN_PASSWORD: ${OPENSID_ADMIN_PASSWORD:-}
+      # Username admin awal (opsional, demi keamanan: "admin" terlalu mudah ditebak). Kosongkan
+      # untuk tetap "admin". 3-100 karakter, huruf/angka/._- saja. Hanya berlaku sekali, sama seperti
+      # password di atas.
+      OPENSID_ADMIN_USERNAME: ${OPENSID_ADMIN_USERNAME:-}
       # Domain situs (pisahkan koma) untuk membatasi header Host, mis. sid.desa.id
       OPENSID_TRUSTED_HOSTS: ${OPENSID_TRUSTED_HOSTS:-}
     ports:

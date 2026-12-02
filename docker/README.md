@@ -10,13 +10,13 @@ Satu proses web saja (tanpa nginx/php-fpm); TLS diakhiri reverse proxy di depan 
 ## Mulai cepat
 
 ```bash
-cp docker/.env.example docker/.env      # isi DB_ROOT_PASSWORD, DB_PASSWORD, OPENSID_IMAGE (dan opsional OPENSID_ADMIN_PASSWORD)
+cp docker/.env.example docker/.env      # isi DB_ROOT_PASSWORD, DB_PASSWORD, OPENSID_IMAGE (dan opsional OPENSID_ADMIN_PASSWORD/_USERNAME)
 docker compose -f docker/docker-compose.yml --env-file docker/.env up -d
-docker compose -f docker/docker-compose.yml logs -f web       # tunggu baris "Password admin ..." (instalasi otomatis ±1–3 menit)
+docker compose -f docker/docker-compose.yml logs -f web       # tunggu baris "Akun admin awal ..." (instalasi otomatis ±1–3 menit)
 ```
 
-Buka `http://127.0.0.1:8080` dan masuk dengan `admin`. Password awal diambil dari `OPENSID_ADMIN_PASSWORD`; bila kosong, dibuat acak dan dicetak **sekali** di log.
-Password bawaan upstream (`sid304`) otomatis diganti pada first-run, sehingga halaman instalasi web tidak bisa dipakai orang lain untuk mengambil alih admin.
+Buka `http://127.0.0.1:8080` dan masuk dengan username `admin` (atau `OPENSID_ADMIN_USERNAME` bila diisi). Password awal diambil dari `OPENSID_ADMIN_PASSWORD`; bila kosong, dibuat acak dan dicetak **sekali** di log.
+Password bawaan upstream (`sid304`) otomatis diganti pada first-run, sehingga halaman instalasi web tidak bisa dipakai orang lain untuk mengambil alih admin. Demi keamanan tambahan, username `admin` bawaan (yang sama persis di semua instalasi OpenSID, sehingga mudah ditebak penyerang) juga bisa langsung diganti lewat `OPENSID_ADMIN_USERNAME` pada instalasi baru.
 
 > Jangan membuka situs saat first-run belum selesai (log belum menampilkan "Password admin …"): permintaan pertama menjalankan seeder database.
 
@@ -34,6 +34,7 @@ Setiap variabel `OPENSID_*` juga bisa diberikan sebagai `OPENSID_*_FILE` (path b
 | `OPENSID_DB_PASSWORD` | kosong | Maksimal 80 karakter (batas OpenSID). |
 | `OPENSID_DB_WAIT` | `60` | Detik menunggu database siap sebelum lanjut. |
 | `OPENSID_ADMIN_PASSWORD` | acak | Password admin awal; hanya dipakai bila password admin masih `sid304`. 8–20 karakter, ada angka, huruf kecil, huruf besar, simbol, tanpa spasi. |
+| `OPENSID_ADMIN_USERNAME` | `admin` | Username admin awal (opsional, demi keamanan); hanya dipakai bersamaan dengan penggantian password di atas (sekali, instalasi baru). 3–100 karakter, huruf/angka/`._-`, tidak boleh `admin`. Diabaikan (tetap `admin`, dengan peringatan di log) bila format tidak valid atau sudah dipakai akun lain. |
 | `OPENSID_TRUSTED_HOSTS` | kosong | Daftar domain (pisah koma) yang diizinkan di header `Host`, mis. `sid.desa.id,www.desa.id`. Sangat dianjurkan di produksi. |
 | `OPENSID_COOKIE_SECURE` | `auto` | `auto` = cookie `Secure` bila permintaan lewat HTTPS (dari `X-Forwarded-Proto`); `true` / `false` untuk memaksa. |
 | `OPENSID_ENCRYPTION_KEY` | acak | Kunci tanda-tangan tautan verifikasi; dibuat acak dan dipertahankan di `desa/config/config.php`. |

@@ -3,11 +3,16 @@
 /**
  * First run (dijalankan entrypoint di latar belakang setelah Apache start):
  *  1. memicu permintaan HTTP pertama agar OpenSID membuat tabel + data awal (seeder) sendiri,
- *  2. mengganti password admin bawaan ("sid304") yang terkenal publik.
+ *  2. mengganti password admin bawaan ("sid304") yang terkenal publik,
+ *  3. opsional: mengganti username "admin" bawaan (juga terkenal publik) ke OPENSID_ADMIN_USERNAME.
  *
  * Password baru diambil dari OPENSID_ADMIN_PASSWORD (atau _FILE). Bila kosong/tidak memenuhi kebijakan OpenSID
  * (8-20 karakter, ada angka, huruf kecil, huruf besar, simbol; tanpa spasi), dibuat acak dan dicetak SEKALI
  * ke log container. Hanya berlaku bila password admin masih "sid304": tidak pernah menimpa password yang sudah Anda ubah.
+ *
+ * Username baru diambil dari OPENSID_ADMIN_USERNAME (atau _FILE), opsional. Hanya berlaku bersamaan dengan
+ * penggantian password di atas (yaitu hanya sekali, selama akun masih berisi password bawaan "sid304") --
+ * tidak pernah menimpa username yang sudah Anda ubah sendiri lewat aplikasi.
  */
 function say(string $msg): void
 {
@@ -28,6 +33,12 @@ function env(string $key): ?string
 function policy_ok(string $p): bool
 {
     return (bool) preg_match('/^(?=.*\d)(?=.*[a-z])(?=.*[A-Z])(?=.*[^a-zA-Z0-9])(?!.*\s).{8,20}$/', $p);
+}
+
+/** Kolom `user`.`username` adalah varchar(100); huruf/angka/._- saja, tidak boleh sama dengan "admin". */
+function username_ok(string $u): bool
+{
+    return (bool) preg_match('/^[A-Za-z0-9._-]{3,100}$/', $u) && strtolower($u) !== 'admin';
 }
 
 function random_password(): string
@@ -118,12 +129,16 @@ for ($i = 0; $i < 60 && ! $ready; $i++) {
     }
 }
 
+// Dicek lewat "ada baris apa pun di tabel user", bukan "username = admin": pada instalasi yang
+// username admin-nya sudah pernah diganti (lihat bagian 3 di bawah), baris 'admin' tidak akan
+// pernah ditemukan lagi -- memeriksa username secara spesifik akan membuat first-run mengira
+// seeder belum jalan dan mencoba memicunya berulang kali setiap container di-restart.
 $hasAdmin = static function () use ($connect): bool {
     $l = $connect();
     if (! $l) {
         return false;
     }
-    $r  = $l->query("SELECT 1 FROM `user` WHERE username = 'admin' LIMIT 1");
+    $r  = $l->query('SELECT 1 FROM `user` LIMIT 1');
     $ok = $r && $r->num_rows > 0;
     $l->close();
 
@@ -148,9 +163,9 @@ if (! $hasAdmin()) {
     exit(0);
 }
 
-// --- 2. Ganti password admin bawaan ----------------------------------------------------------------------------
+// --- 2. Ganti password (dan opsional username) admin bawaan ----------------------------------------------------
 $l = $connect();
-$r = $l->query("SELECT id, password FROM `user` WHERE username = 'admin' ORDER BY id LIMIT 1");
+$r = $l->query("SELECT id, config_id, password FROM `user` WHERE username = 'admin' ORDER BY id LIMIT 1");
 $u = $r->fetch_assoc();
 
 if (! $u || ! password_verify('sid304', (string) $u['password'])) {
@@ -169,14 +184,35 @@ if ($new === null || ! policy_ok($new)) {
     $printed = true;
 }
 
+// Username baru bersifat opsional. Hanya dipakai bila valid DAN belum dipakai akun lain pada
+// config_id yang sama (kolom username unik per-config_id) -- bila bentrok, dibiarkan "admin"
+// saja daripada gagal total atau diam-diam memakai nama lain.
+$id          = (int) $u['id'];
+$configId    = $u['config_id'];
+$newUsername = env('OPENSID_ADMIN_USERNAME');
+$username    = 'admin';
+if ($newUsername !== null) {
+    if (! username_ok($newUsername)) {
+        say('PERINGATAN: OPENSID_ADMIN_USERNAME tidak memenuhi kebijakan (3-100 karakter, huruf/angka/._- saja, tidak boleh "admin"). Tetap memakai "admin".');
+    } else {
+        $chk = $l->prepare('SELECT 1 FROM `user` WHERE username = ? AND config_id <=> ? AND id != ?');
+        $chk->bind_param('sii', $newUsername, $configId, $id);
+        $chk->execute();
+        if ($chk->get_result()->num_rows > 0) {
+            say("PERINGATAN: username \"{$newUsername}\" sudah dipakai akun lain. Tetap memakai \"admin\".");
+        } else {
+            $username = $newUsername;
+        }
+    }
+}
+
 $hash = password_hash($new, PASSWORD_BCRYPT, ['cost' => 12]);
-$st   = $l->prepare('UPDATE `user` SET password = ? WHERE id = ?');
-$id   = (int) $u['id'];
-$st->bind_param('si', $hash, $id);
+$st   = $l->prepare('UPDATE `user` SET password = ?, username = ? WHERE id = ?');
+$st->bind_param('ssi', $hash, $username, $id);
 $st->execute();
 
 if ($st->affected_rows !== 1) {
-    say('KESALAHAN: gagal mengganti password admin bawaan. Segera ganti sendiri (login admin / sid304) atau restart container.');
+    say('KESALAHAN: gagal mengganti password/username admin bawaan. Segera ganti sendiri (login admin / sid304) atau restart container.');
     $l->close();
     exit(1);
 }
@@ -184,11 +220,11 @@ $l->close();
 
 if ($printed) {
     say('==================================================================');
-    say('Password awal admin DIBUAT ACAK (ditampilkan sekali ini saja):');
-    say('  username: admin');
+    say('Akun admin awal DIBUAT/DIGANTI (ditampilkan sekali ini saja):');
+    say("  username: {$username}");
     say("  password: {$new}");
-    say('Segera login dan ganti. Untuk menentukan sendiri, set OPENSID_ADMIN_PASSWORD pada instalasi baru.');
+    say('Segera login dan ganti password. Untuk menentukan sendiri, set OPENSID_ADMIN_PASSWORD / OPENSID_ADMIN_USERNAME pada instalasi baru.');
     say('==================================================================');
 } else {
-    say('Password admin diganti sesuai OPENSID_ADMIN_PASSWORD.');
+    say("Password admin diganti sesuai OPENSID_ADMIN_PASSWORD (username: {$username}).");
 }
