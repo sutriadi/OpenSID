@@ -61,6 +61,8 @@ class Status_desa extends Admin_Controller
 
     public function perbarui_idm(int $tahun): void
     {
+        isCan('u');
+
         if (cek_koneksi_internet() && $tahun) {
             $kode_desa = identitas('kode_desa');
             $cache     = 'idm_' . $tahun . '_' . $kode_desa . '.json';
@@ -95,6 +97,8 @@ class Status_desa extends Admin_Controller
 
     public function simpan(int $tahun): void
     {
+        isCan('u');
+
         SettingAplikasi::where('key', 'tahun_idm')->update(['value' => $tahun]);
         set_session('tahun', $tahun);
         (new SettingAplikasi())->flushQueryCache();
@@ -117,6 +121,8 @@ class Status_desa extends Admin_Controller
 
     public function perbarui_sdgs(): void
     {
+        isCan('u');
+
         set_session('navigasi', 'sdgs');
 
         if (cek_koneksi_internet()) {

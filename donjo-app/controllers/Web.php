@@ -225,6 +225,8 @@ class Web extends Admin_Controller
 
     public function insert($cat): void
     {
+        isCan('u');
+
         $data = $this->input->post();
         if (empty($data['judul']) || empty($data['isi'])) {
             redirect_with('error', 'Judul atau isi harus diisi', ci_route('web', $cat));
@@ -317,6 +319,8 @@ class Web extends Admin_Controller
 
     public function update($cat, $id = 0): void
     {
+        isCan('u');
+
         $artikel = Artikel::findOrFail($id);
         if (! $artikel->bolehUbah() || $artikel->config_id == null) {
             redirect_with('error', 'Pengguna tidak diijinkan mengubah artikel ini', ci_route('web', $cat));

@@ -191,6 +191,8 @@ class Bumindes_arsip extends Admin_Controller
 
     public function ubah_dokumen($tabel, $id): void
     {
+        isCan('u');
+
         $lokasi_baru = nama_terbatas($this->input->post('lokasi_arsip'));
 
         if ($this->arsipFisik->updateLokasi($tabel, $id, $lokasi_baru)) {

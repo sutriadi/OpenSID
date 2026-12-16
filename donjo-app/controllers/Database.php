@@ -223,6 +223,8 @@ class Database extends Admin_Controller
 
     public function inkremental_delete($id): void
     {
+        isCan('h');
+
         $file = LogBackup::findOrFail($id);
         if ($file->delete()) {
             redirect_with('success', 'Data berhasil dihapus', 'database/desa_inkremental');
@@ -322,6 +324,8 @@ class Database extends Admin_Controller
 
     public function batal_backup(): void
     {
+        isCan('u');
+
         $last_backup = LogBackup::where('status', '=', 0)->get();
 
         foreach ($last_backup as $value) {
@@ -458,6 +462,8 @@ class Database extends Admin_Controller
 
     public function batal_restore(): void
     {
+        isCan('u');
+
         $this->load->library('job_prosess');
         // ambil semua data pid yang masih dalam prosess
         $last_restore = LogRestoreDesa::where('status', '=', 0)->get();

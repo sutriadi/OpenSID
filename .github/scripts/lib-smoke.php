@@ -123,6 +123,28 @@ $t('ZipArchive', static function () {
     }
 });
 
+$t('CsrfGetGuard: GET pengubah-data lintas situs ditolak', static function () {
+    $g = App\Services\CsrfGetGuard::class;
+    $kasus = [
+        ['GET', 'delete', ['HTTP_SEC_FETCH_SITE' => 'cross-site'], true],
+        ['GET', 'proses', ['HTTP_SEC_FETCH_SITE' => 'same-site'], true],
+        ['GET', 'delete', ['HTTP_SEC_FETCH_SITE' => 'same-origin'], false],
+        ['GET', 'delete', ['HTTP_SEC_FETCH_SITE' => 'none'], false],
+        ['GET', 'index', ['HTTP_SEC_FETCH_SITE' => 'cross-site'], false],
+        ['POST', 'delete', ['HTTP_SEC_FETCH_SITE' => 'cross-site'], false],
+        ['GET', 'delete', [], false],
+        ['GET', 'delete', ['HTTP_REFERER' => 'https://jahat.example/x', 'HTTP_HOST' => 'desa.example'], true],
+        ['GET', 'delete', ['HTTP_REFERER' => 'https://desa.example/web', 'HTTP_HOST' => 'desa.example'], false],
+    ];
+    foreach ($kasus as $i => [$m, $c, $s, $harap]) {
+        if ($g::tolak($m, $c, $s) !== $harap) {
+            throw new RuntimeException("kasus #{$i} ({$m} {$c}) salah");
+        }
+    }
+
+    return count($kasus) . ' kasus';
+});
+
 $t('tidy', static function () {
     $x = tidy_parse_string('<p>uji', ['show-body-only' => true], 'utf8');
     $x->cleanRepair();

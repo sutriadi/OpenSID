@@ -215,14 +215,29 @@ class Plugin extends Admin_Controller
         }
     }
 
+    /**
+     * Nama paket hanya boleh huruf/angka/_/-, dan tidak boleh diawali titik atau berisi pemisah direktori,
+     * agar tidak dapat dipakai menunjuk ke luar folder modul (path traversal).
+     */
+    private function namaPaketValid(string $name): bool
+    {
+        return preg_match('/^[A-Za-z0-9][A-Za-z0-9_-]{0,99}$/', $name) === 1;
+    }
+
     public function pasang()
     {
+        isCan('u');
+
         $serverLayanan = config_item('server_layanan');
         $serverHost    = parse_url($serverLayanan, PHP_URL_HOST);
         $domain        = request()->getSchemeAndHttpHost();
         $tanggal_waktu = date('Y-m-d H:i:s');
 
-        [$name, $url, $version] = explode('___', (string) $this->request['pasang']);
+        $bagian = explode('___', (string) ($this->request['pasang'] ?? ''));
+        if (count($bagian) !== 3 || ! $this->namaPaketValid($bagian[0])) {
+            return redirect_with('error', 'Data paket tidak valid', 'plugin');
+        }
+        [$name, $url, $version] = $bagian;
         $pasangBaru             = true;
 
         // Validasi URL
@@ -261,10 +276,17 @@ class Plugin extends Admin_Controller
 
     public function hapus(): void
     {
+        isCan('h');
+
         try {
-            $name = $this->request['name'];
+            $name = (string) ($this->request['name'] ?? '');
             if (empty($name)) {
                 set_session('error', 'Nama paket tidak boleh kosong');
+                redirect('plugin/installed');
+            }
+
+            if (! $this->namaPaketValid($name)) {
+                set_session('error', 'Nama paket tidak valid');
                 redirect('plugin/installed');
             }
 

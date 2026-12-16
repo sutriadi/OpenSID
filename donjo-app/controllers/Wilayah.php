@@ -374,6 +374,8 @@ class Wilayah extends Admin_Controller
 
     public function update(string $level, $id = '', ?int $parent = null): void
     {
+        isCan('u');
+
         try {
             $data = $this->bersihkan_data($this->request);
             $obj  = WilayahModel::find($id);

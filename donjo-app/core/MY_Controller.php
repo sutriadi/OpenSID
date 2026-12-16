@@ -50,6 +50,7 @@ use App\Models\LogNotifikasiMandiri;
 use App\Models\PendudukMandiri;
 use App\Models\User;
 use App\Repositories\SettingAplikasiRepository;
+use App\Services\CsrfGetGuard;
 use App\Services\MasaAktifAkunService;
 use App\Traits\ProvidesConvenienceMethods;
 use Illuminate\Support\Facades\DB;
@@ -117,6 +118,12 @@ class MY_Controller extends CI_Controller
         parent::__construct();
 
         // SecurityHeaders::handle();
+
+        // Tolak aksi pengubah-data yang dipicu GET dari situs lain (CSRF lewat tautan). Lihat CsrfGetGuard.
+        if (CsrfGetGuard::tolak((string) $this->input->method(), (string) $this->router->fetch_method(), $_SERVER)) {
+            log_message('error', 'CSRF-GET ditolak: ' . $this->router->fetch_class() . '/' . $this->router->fetch_method());
+            show_error('Aksi ini tidak dapat dipicu dari situs lain. Buka kembali halaman dari dalam aplikasi, lalu ulangi.', 403, 'Permintaan lintas situs ditolak');
+        }
 
         $error = $this->session->db_error;
         if ($error['code'] == 1049 && ! $this->db) {

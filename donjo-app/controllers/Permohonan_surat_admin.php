@@ -194,7 +194,22 @@ class Permohonan_surat_admin extends Admin_Controller
 
     public function proses($id = '', $status = 0): void
     {
-        $permohonan = PermohonanSurat::find($id);
+        isCan('u');
+
+        // Hanya status yang dikenal; tolak nilai lain agar data permohonan tidak rusak.
+        $status = (int) $status;
+        if (! in_array($status, [
+            PermohonanSurat::BELUM_LENGKAP,
+            PermohonanSurat::SEDANG_DIPERIKSA,
+            PermohonanSurat::MENUNGGU_TANDA_TANGAN,
+            PermohonanSurat::SIAP_DIAMBIL,
+            PermohonanSurat::SUDAH_DIAMBIL,
+            PermohonanSurat::DIBATALKAN,
+        ], true)) {
+            show_404();
+        }
+
+        $permohonan = PermohonanSurat::findOrFail($id);
         $permohonan->update(['status' => $status]);
 
         redirect_with('success', 'Berhasil Ubah Data');
@@ -209,6 +224,8 @@ class Permohonan_surat_admin extends Admin_Controller
 
     public function kirim_pesan($id_permohonan = 0, $tipe = 0): void
     {
+        isCan('u');
+
         $tipe ??= 0;
         $periksa = PermohonanSurat::with(['surat'])->where(['id' => $id_permohonan, 'status' => PermohonanSurat::SEDANG_DIPERIKSA])->first()->toArray();
         $pemohon = Penduduk::find($periksa['id_pemohon'])->toArray();
